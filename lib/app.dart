@@ -1,37 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-/// Аппын үндэс. Router болон provider-ууд 2 дахь өдөр энд холбогдоно.
-class CargoApp extends StatelessWidget {
-  const CargoApp({super.key});
+import 'core/router.dart';
+import 'providers/auth_provider.dart';
+
+/// Аппын үндэс: provider, загвар, router-ийг холбоно.
+class CargoApp extends StatefulWidget {
+  const CargoApp({super.key, required this.auth});
+
+  final AuthProvider auth;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Карго',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-      ),
-      home: const _StartScreen(),
-    );
-  }
+  State<CargoApp> createState() => _CargoAppState();
 }
 
-class _StartScreen extends StatelessWidget {
-  const _StartScreen();
+class _CargoAppState extends State<CargoApp> {
+  // build бүрд шинээр үүсгэвэл байрлал алдагдах тул State-д хадгална.
+  late final GoRouter _router = createRouter(widget.auth);
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Карго')),
-      body: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.local_shipping_outlined, size: 72),
-            SizedBox(height: 16),
-            Text('Ачаа бүртгэл, хяналтын систем'),
-          ],
+    return ChangeNotifierProvider.value(
+      value: widget.auth,
+      child: MaterialApp.router(
+        title: 'Карго',
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+          inputDecorationTheme: const InputDecorationTheme(
+            border: OutlineInputBorder(),
+          ),
         ),
+        routerConfig: _router,
       ),
     );
   }

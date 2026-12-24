@@ -1,5 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'data/auth_repository.dart';
+import 'data/local/app_database.dart';
+import 'data/local/session_storage.dart';
+import 'data/local/user_dao.dart';
+import 'providers/auth_provider.dart';
 
-void main() => runApp(const CargoApp());
+Future<void> main() async {
+  // runApp-аас өмнө sqflite зэрэг plugin дуудах тул заавал хэрэгтэй.
+  WidgetsFlutterBinding.ensureInitialized();
+  final db = await AppDatabase.open();
+  final auth = AuthProvider(AuthRepository(UserDao(db), SessionStorage()));
+  runApp(CargoApp(auth: auth));
+  await auth.restore();
+}
