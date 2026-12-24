@@ -1,12 +1,19 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../../models/user_role.dart';
+import 'user_dao.dart';
+
 /// SQLite санг нээж, анх удаа хүснэгтүүдийг үүсгэнэ.
 class AppDatabase {
   AppDatabase._();
 
   static const fileName = 'cargo.db';
   static const version = 1;
+
+  /// Туршилтын админ. Сан анх үүсэхэд бэлэн болно (README-д бичсэн).
+  static const adminPhone = '99999999';
+  static const adminPassword = 'admin123';
 
   /// [factory], [path]-ыг тестэд санах ойн сангаар солино.
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
@@ -18,12 +25,20 @@ class AppDatabase {
         version: version,
         // SQLite гадаад түлхүүрийг анхдагчаар шалгадаггүй тул асаана.
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: _createTables,
+        onCreate: (db, version) async {
+          await _createTables(db);
+          await UserDao(db).insert(
+            name: 'Админ',
+            phone: adminPhone,
+            password: adminPassword,
+            role: UserRole.admin,
+          );
+        },
       ),
     );
   }
 
-  static Future<void> _createTables(Database db, int version) async {
+  static Future<void> _createTables(Database db) async {
     await db.execute('''
       CREATE TABLE users (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -40,7 +40,8 @@ void main() {
   tearDown(() => db.close());
 
   test('шинэ хэрэглэгч анхдагчаар customer ролетой', () async {
-    final user = AppUser.fromMap((await db.query('users')).single);
+    final rows = await db.query('users', where: 'id = ?', whereArgs: [ownerId]);
+    final user = AppUser.fromMap(rows.single);
     expect(user.phone, '99112233');
     expect(user.isAdmin, isFalse);
   });
