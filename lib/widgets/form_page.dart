@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Нэвтрэх, бүртгүүлэх дэлгэцийн нийтлэг хэсэг: формыг шалгах, илгээх,
-/// илгээж байх үед товчийг түгжих, алдааг харуулах.
-class AuthForm extends StatefulWidget {
-  const AuthForm({
+/// Бүх формын нийтлэг хэсэг: талбаруудыг шалгах, илгээх, илгээж байх үед
+/// товчийг түгжих, алдааг харуулах.
+class FormPage extends StatefulWidget {
+  const FormPage({
     super.key,
     required this.title,
     required this.submitLabel,
     required this.onSubmit,
     required this.fields,
-    required this.footer,
+    this.header,
+    this.footer,
   });
 
   final String title;
@@ -18,13 +19,14 @@ class AuthForm extends StatefulWidget {
   /// Амжилттай бол null, үгүй бол алдааны мессеж буцаана.
   final Future<String?> Function() onSubmit;
   final List<Widget> fields;
-  final Widget footer;
+  final Widget? header;
+  final Widget? footer;
 
   @override
-  State<AuthForm> createState() => _AuthFormState();
+  State<FormPage> createState() => _FormPageState();
 }
 
-class _AuthFormState extends State<AuthForm> {
+class _FormPageState extends State<FormPage> {
   final _formKey = GlobalKey<FormState>();
   bool _isSubmitting = false;
   String? _error;
@@ -57,12 +59,10 @@ class _AuthFormState extends State<AuthForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.local_shipping_outlined,
-                  size: 72,
-                  color: colors.primary,
-                ),
-                const SizedBox(height: 24),
+                if (widget.header case final header?) ...[
+                  header,
+                  const SizedBox(height: 24),
+                ],
                 for (final field in widget.fields) ...[
                   field,
                   const SizedBox(height: 16),
@@ -75,7 +75,7 @@ class _AuthFormState extends State<AuthForm> {
                   onPressed: _isSubmitting ? null : _submit,
                   child: Text(widget.submitLabel),
                 ),
-                widget.footer,
+                ?widget.footer,
               ],
             ),
           ),

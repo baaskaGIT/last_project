@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import '../core/router.dart';
 import '../core/validators.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/auth_form.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/form_page.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -29,7 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthForm(
+    return FormPage(
       title: 'Бүртгүүлэх',
       submitLabel: 'Бүртгүүлэх',
       onSubmit: () => context.read<AuthProvider>().register(
@@ -37,6 +38,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         phone: _phone.text,
         password: _password.text,
       ),
+      header: const AppLogo(),
       fields: [
         TextFormField(
           controller: _name,

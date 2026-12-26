@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import '../core/router.dart';
 import '../core/validators.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/auth_form.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/form_page.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,11 +28,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthForm(
+    return FormPage(
       title: 'Нэвтрэх',
       submitLabel: 'Нэвтрэх',
       onSubmit: () =>
           context.read<AuthProvider>().login(_phone.text, _password.text),
+      header: const AppLogo(),
       fields: [
         TextFormField(
           controller: _phone,
