@@ -20,7 +20,7 @@
 
 - [x] 1-р өдөр: төсөл, модель, системийн дүрэм, SQLite схем, unit тест
 - [x] 2-р өдөр: бүртгүүлэх, нэвтрэх, роль, router-ийн хамгаалалт
-- [ ] 3-р өдөр: хэрэглэгчийн ба админы хэсэг
+- [x] 3-р өдөр: хэрэглэгчийн ба админы хэсэг
 - [ ] 4-р өдөр: Firebase, Security Rules, widget тест, APK, README
 
 ## Хавтасны бүтэц
@@ -29,11 +29,11 @@
     ├── main.dart, app.dart   # эхлэл
     ├── core/                 # router, үнэ, төлөв ба эрхийн дүрэм, validator, нууц үгийн hash
     ├── models/               # AppUser, Shipment, ShipmentStatus, StatusEvent
-    ├── data/                 # AuthRepository
-    │   └── local/            # SQLite (AppDatabase, UserDao), SessionStorage
-    ├── providers/            # AuthProvider
-    ├── screens/              # login, register, splash, customer/, admin/
-    └── widgets/              # AuthForm, LogoutButton
+    ├── data/                 # AuthRepository, ShipmentRepository (эрх, дүрэм шалгана)
+    │   └── local/            # SQLite (AppDatabase, UserDao, ShipmentDao), SessionStorage
+    ├── providers/            # Auth, хэрэглэгчийн ба админы жагсаалт, дэлгэрэнгүй; LoadState
+    ├── screens/              # login, register, дэлгэрэнгүй, customer/, admin/
+    └── widgets/              # форм, карт, төлөвийн түүх, ачаалж буй/алдаа/хоосон төлөв
     test/                     # unit ба widget тест
     docs/design.md            # дэлгэц, зам, хүснэгтийн загвар
 
