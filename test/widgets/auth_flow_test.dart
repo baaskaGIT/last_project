@@ -1,6 +1,8 @@
 import 'package:cargo/app.dart';
 import 'package:cargo/data/auth_repository.dart';
+import 'package:cargo/data/shipment_repository.dart';
 import 'package:cargo/models/app_user.dart';
+import 'package:cargo/models/shipment.dart';
 import 'package:cargo/models/user_role.dart';
 import 'package:cargo/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
@@ -35,10 +37,21 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 }
 
+/// Ачаагүй хэрэглэгч. Бусад method дуудагдвал тест унана.
+class _EmptyShipmentRepository extends Fake implements ShipmentRepository {
+  @override
+  Future<List<Shipment>> myShipments(AppUser user) async => [];
+
+  @override
+  Future<int> myUnpaidTotal(AppUser user) async => 0;
+}
+
 void main() {
   Future<void> openLogin(WidgetTester tester) async {
     final auth = AuthProvider(_FakeAuthRepository());
-    await tester.pumpWidget(CargoApp(auth: auth));
+    await tester.pumpWidget(
+      CargoApp(auth: auth, shipments: _EmptyShipmentRepository()),
+    );
     await auth.restore();
     await tester.pumpAndSettle();
   }
