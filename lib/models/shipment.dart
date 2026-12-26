@@ -11,6 +11,8 @@ class Shipment {
     this.weightKg,
     this.price,
     required this.createdAt,
+    this.ownerName,
+    this.ownerPhone,
   });
 
   factory Shipment.fromMap(Map<String, Object?> map) => Shipment(
@@ -22,6 +24,8 @@ class Shipment {
     weightKg: (map['weight_kg'] as num?)?.toDouble(),
     price: map['price'] as int?,
     createdAt: DateTime.parse(map['created_at']! as String),
+    ownerName: map['owner_name'] as String?,
+    ownerPhone: map['owner_phone'] as String?,
   );
 
   /// Санд хадгалахаас өмнө null, дараа нь SQLite олгоно.
@@ -33,6 +37,10 @@ class Shipment {
   final double? weightKg;
   final int? price;
   final DateTime createdAt;
+
+  /// users хүснэгтээс JOIN хийж уншина, shipments-д хадгалахгүй.
+  final String? ownerName;
+  final String? ownerPhone;
 
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
