@@ -1,8 +1,6 @@
-import '../data/shipment_repository.dart';
-import '../models/app_user.dart';
 import '../models/shipment.dart';
 import '../models/shipment_status.dart';
-import 'load_state.dart';
+import 'synced_provider.dart';
 
 typedef AdminShipments = ({
   List<Shipment> shipments,
@@ -10,11 +8,8 @@ typedef AdminShipments = ({
 });
 
 /// Админы нүүр: бүх ачаа, хайлт, төлвийн шүүлт, төлөв тус бүрийн тоо.
-class AdminShipmentsProvider extends LoadProvider<AdminShipments> {
-  AdminShipmentsProvider(this._repository, this._user);
-
-  final ShipmentRepository _repository;
-  final AppUser _user;
+class AdminShipmentsProvider extends SyncedProvider<AdminShipments> {
+  AdminShipmentsProvider(super.repository, super.user);
 
   String _query = '';
   ShipmentStatus? _status;
@@ -26,12 +21,8 @@ class AdminShipmentsProvider extends LoadProvider<AdminShipments> {
 
   @override
   Future<AdminShipments> fetch() async => (
-    shipments: await _repository.searchAll(
-      _user,
-      query: _query,
-      status: _status,
-    ),
-    counts: await _repository.countByStatus(_user),
+    shipments: await repository.searchAll(user, query: _query, status: _status),
+    counts: await repository.countByStatus(user),
   );
 
   Future<void> search(String query) {

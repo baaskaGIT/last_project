@@ -7,6 +7,7 @@ import '../../core/router.dart';
 import '../../providers/customer_shipments_provider.dart';
 import '../../widgets/load_state_view.dart';
 import '../../widgets/logout_button.dart';
+import '../../widgets/offline_banner.dart';
 import '../../widgets/shipment_card.dart';
 
 /// Хэрэглэгчийн нүүр: нийт төлбөр ба өөрийн ачааны жагсаалт.
@@ -19,7 +20,14 @@ class CustomerHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Миний ачаа'),
-        actions: const [LogoutButton()],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Шинэчлэх',
+            onPressed: provider.refresh,
+          ),
+          const LogoutButton(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(Routes.newShipment),
@@ -28,9 +36,10 @@ class CustomerHomeScreen extends StatelessWidget {
       ),
       body: LoadStateView(
         state: provider.state,
-        onRetry: provider.load,
+        onRetry: provider.refresh,
         builder: (data) => Column(
           children: [
+            if (provider.isOffline) const OfflineBanner(),
             _UnpaidTotalCard(total: data.unpaidTotal),
             Expanded(
               child: data.shipments.isEmpty
@@ -39,7 +48,7 @@ class CustomerHomeScreen extends StatelessWidget {
                       message: 'Ачаа алга. Трак кодоо бүртгүүлээрэй.',
                     )
                   : RefreshIndicator(
-                      onRefresh: provider.load,
+                      onRefresh: provider.refresh,
                       child: ListView.builder(
                         // Доод талын зай: FAB сүүлийн мөрийг халхлахгүй.
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),

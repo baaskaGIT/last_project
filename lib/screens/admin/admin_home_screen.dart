@@ -7,6 +7,7 @@ import '../../models/shipment_status.dart';
 import '../../providers/admin_shipments_provider.dart';
 import '../../widgets/load_state_view.dart';
 import '../../widgets/logout_button.dart';
+import '../../widgets/offline_banner.dart';
 import '../../widgets/shipment_card.dart';
 
 /// Админы нүүр: бүх ачаа, хайлт, төлвийн шүүлт ба тоо.
@@ -19,10 +20,18 @@ class AdminHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Бүх ачаа'),
-        actions: const [LogoutButton()],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Шинэчлэх',
+            onPressed: provider.refresh,
+          ),
+          const LogoutButton(),
+        ],
       ),
       body: Column(
         children: [
+          if (provider.isOffline) const OfflineBanner(),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: TextField(
@@ -37,7 +46,7 @@ class AdminHomeScreen extends StatelessWidget {
           Expanded(
             child: LoadStateView(
               state: provider.state,
-              onRetry: provider.load,
+              onRetry: provider.refresh,
               builder: (data) => Column(
                 children: [
                   _StatusFilter(
@@ -54,7 +63,7 @@ class AdminHomeScreen extends StatelessWidget {
                                 : 'Бүртгэлтэй ачаа алга',
                           )
                         : RefreshIndicator(
-                            onRefresh: provider.load,
+                            onRefresh: provider.refresh,
                             child: ListView.builder(
                               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                               itemCount: data.shipments.length,

@@ -9,7 +9,7 @@ class AppDatabase {
   AppDatabase._();
 
   static const fileName = 'cargo.db';
-  static const version = 1;
+  static const version = 2;
 
   /// Туршилтын админ. Сан анх үүсэхэд бэлэн болно (README-д бичсэн).
   static const adminPhone = '99999999';
@@ -34,6 +34,12 @@ class AppDatabase {
             role: UserRole.admin,
           );
         },
+        // v2: Firebase-ийн хэрэглэгчтэй холбох uid нэмэгдсэн.
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute('ALTER TABLE users ADD COLUMN cloud_uid TEXT');
+          }
+        },
       ),
     );
   }
@@ -48,7 +54,8 @@ class AppDatabase {
         password_salt TEXT NOT NULL,
         role          TEXT NOT NULL DEFAULT 'customer'
                       CHECK (role IN ('customer', 'admin')),
-        created_at    TEXT NOT NULL
+        created_at    TEXT NOT NULL,
+        cloud_uid     TEXT
       )
     ''');
 

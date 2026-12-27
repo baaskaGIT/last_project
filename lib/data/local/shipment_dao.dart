@@ -3,9 +3,8 @@ import 'package:sqflite/sqflite.dart';
 import '../../models/shipment.dart';
 import '../../models/shipment_status.dart';
 import '../../models/status_event.dart';
-
-/// Трак код аль хэдийн бүртгэлтэй үед шиднэ.
-class TrackCodeTakenException implements Exception {}
+import '../cloud/shipment_cloud.dart';
+import 'user_dao.dart';
 
 /// shipments, status_history хүснэгтийн бүх SQL энд байна.
 /// Утгуудыг үргэлж `?` параметрээр дамжуулна (SQL injection-оос хамгаална).
@@ -22,7 +21,7 @@ class ShipmentDao {
 
   Future<List<Shipment>> findByOwner(int ownerId) async {
     final rows = await _db.rawQuery(
-      '$_selectWithOwner WHERE s.owner_id = ? ORDER BY s.id DESC',
+      '$_selectWithOwner WHERE s.owner_id = ? ORDER BY s.created_at DESC',
       [ownerId],
     );
     return rows.map(Shipment.fromMap).toList();
@@ -46,7 +45,7 @@ class ShipmentDao {
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
     final rows = await _db.rawQuery(
-      '$_selectWithOwner $where ORDER BY s.id DESC',
+      '$_selectWithOwner $where ORDER BY s.created_at DESC',
       args,
     );
     return rows.map(Shipment.fromMap).toList();
@@ -90,22 +89,46 @@ class ShipmentDao {
     return rows.single['total']! as int;
   }
 
-  /// Ачаа ба түүхийн эхний мөрийг хамт бичнэ.
-  Future<int> insert(Shipment shipment) => _guardTrackCode(
-    () => _db.transaction((txn) async {
-      final id = await txn.insert('shipments', shipment.toMap());
-      await _insertEvent(txn, id, shipment.status, shipment.createdAt);
-      return id;
-    }),
-  );
+  /// Үүлнээс ирсэн нэг ачааг түүхтэй нь хамт хадгална.
+  Future<void> save(CloudShipment shipment) =>
+      _db.transaction((txn) => _upsert(txn, shipment));
+
+  /// Локал өгөгдлийг үүлнийхтэй ижил болгоно: [shipments]-д байхгүйг устгаж,
+  /// байгааг шинэчилнэ. [ownerId] null бол бүх эзний ачааг хамарна.
+  /// Нэг transaction тул дундаа тасарвал хуучин өгөгдөл бүрэн үлдэнэ.
+  Future<void> replaceAll(
+    List<CloudShipment> shipments, {
+    int? ownerId,
+  }) => _db.transaction((txn) async {
+    final cloudCodes = {for (final shipment in shipments) shipment.trackCode};
+    final localRows = await txn.query(
+      'shipments',
+      columns: ['id', 'track_code'],
+      where: ownerId == null ? null : 'owner_id = ?',
+      whereArgs: ownerId == null ? null : [ownerId],
+    );
+    for (final row in localRows) {
+      if (cloudCodes.contains(row['track_code'])) continue;
+      await txn.delete('shipments', where: 'id = ?', whereArgs: [row['id']]);
+    }
+    for (final shipment in shipments) {
+      await _upsert(txn, shipment);
+    }
+  });
 
   /// Ачаа «Бүртгүүлсэн» төлөвт хэвээр байвал засна. Засагдсан эсэхийг буцаана.
   Future<bool> updateRegistered(
     int id, {
     required String trackCode,
     required String description,
-  }) => _guardTrackCode(() async {
-    final count = await _db.update(
+  }) => _db.transaction((txn) async {
+    // Үүлэн шинэ кодыг зөвшөөрсөн тул ижил кодтой локал мөр хуучирсан байна.
+    await txn.delete(
+      'shipments',
+      where: 'track_code = ? AND id != ?',
+      whereArgs: [trackCode, id],
+    );
+    final count = await txn.update(
       'shipments',
       {'track_code': trackCode, 'description': description},
       where: 'id = ? AND status = ?',
@@ -140,6 +163,7 @@ class ShipmentDao {
     int id, {
     required ShipmentStatus from,
     required ShipmentStatus to,
+    required DateTime changedAt,
   }) => _db.transaction((txn) async {
     final count = await txn.update(
       'shipments',
@@ -148,7 +172,7 @@ class ShipmentDao {
       whereArgs: [id, from.name],
     );
     if (count == 0) return false;
-    await _insertEvent(txn, id, to, DateTime.now());
+    await _insertEvent(txn, id, to, changedAt);
     return true;
   });
 
@@ -166,14 +190,43 @@ class ShipmentDao {
     ).toMap(),
   );
 
-  Future<T> _guardTrackCode<T>(Future<T> Function() write) async {
-    try {
-      return await write();
-    } on DatabaseException catch (e) {
-      if (e.isUniqueConstraintError('shipments.track_code')) {
-        throw TrackCodeTakenException();
-      }
-      rethrow;
+  /// Трак кодоор нь олж шинэчилнэ, байхгүй бол нэмнэ. id нь хэвээр үлдэх тул
+  /// нээлттэй байгаа дэлгэрэнгүй дэлгэц эвдрэхгүй.
+  Future<void> _upsert(Transaction txn, CloudShipment cloud) async {
+    final values = Shipment(
+      trackCode: cloud.trackCode,
+      description: cloud.description,
+      ownerId: await UserDao(txn).saveOwner(
+        uid: cloud.ownerUid,
+        name: cloud.ownerName,
+        phone: cloud.ownerPhone,
+      ),
+      status: cloud.status,
+      weightKg: cloud.weightKg,
+      price: cloud.price,
+      createdAt: cloud.history[ShipmentStatus.registered]!,
+    ).toMap();
+    final rows = await txn.query(
+      'shipments',
+      columns: ['id'],
+      where: 'track_code = ?',
+      whereArgs: [cloud.trackCode],
+    );
+    final int id;
+    if (rows.isEmpty) {
+      id = await txn.insert('shipments', values);
+    } else {
+      id = rows.single['id']! as int;
+      await txn.update('shipments', values, where: 'id = ?', whereArgs: [id]);
+      await txn.delete(
+        'status_history',
+        where: 'shipment_id = ?',
+        whereArgs: [id],
+      );
+    }
+    for (final status in ShipmentStatus.values) {
+      final changedAt = cloud.history[status];
+      if (changedAt != null) await _insertEvent(txn, id, status, changedAt);
     }
   }
 }

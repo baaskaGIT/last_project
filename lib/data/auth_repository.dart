@@ -1,5 +1,6 @@
 import '../models/app_user.dart';
-import '../models/user_role.dart';
+import 'cloud/auth_cloud.dart';
+import 'cloud/cloud_exceptions.dart';
 import 'local/session_storage.dart';
 import 'local/user_dao.dart';
 
@@ -13,12 +14,14 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Бүртгэл, нэвтрэлт, session-ийг нэгтгэнэ.
+/// Бүртгэл, нэвтрэлт, session-ийг нэгтгэнэ. Firebase шалгаж, SQLite дээр
+/// хуулбар үлдээнэ.
 class AuthRepository {
-  const AuthRepository(this._users, this._session);
+  const AuthRepository(this._users, this._session, this._cloud);
 
   final UserDao _users;
   final SessionStorage _session;
+  final AuthCloud _cloud;
 
   /// Аппаас бүртгүүлсэн хүн үргэлж customer: роль сонгох параметр байхгүй.
   Future<AppUser> register({
@@ -27,27 +30,37 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final user = await _users.insert(
+      final cloudUser = await _cloud.register(
         name: name.trim(),
         phone: phone.trim(),
         password: password,
-        role: UserRole.customer,
       );
-      await _session.save(user.id);
-      return user;
+      return await _startSession(
+        await _users.saveSignedIn(cloudUser, password),
+      );
     } on PhoneTakenException {
       throw const AuthException('Энэ утас бүртгэлтэй байна');
+    } on NetworkException {
+      throw const AuthException('Бүртгүүлэхэд интернэт хэрэгтэй');
     }
   }
 
   Future<AppUser> login(String phone, String password) async {
-    final user = await _users.findByCredentials(phone.trim(), password);
-    if (user == null) {
-      // Аль нь буруу болохыг хэлбэл бүртгэлтэй утсыг таах боломж олгоно.
-      throw const AuthException('Утас эсвэл нууц үг буруу байна');
+    // Аль нь буруу болохыг хэлбэл бүртгэлтэй утсыг таах боломж олгоно.
+    const wrong = AuthException('Утас эсвэл нууц үг буруу байна');
+    try {
+      final cloudUser = await _cloud.signIn(phone.trim(), password);
+      return await _startSession(
+        await _users.saveSignedIn(cloudUser, password),
+      );
+    } on WrongCredentialsException {
+      throw wrong;
+    } on NetworkException {
+      // Офлайн: SQLite дахь hash-тай тулгана.
+      final user = await _users.findByCredentials(phone.trim(), password);
+      if (user == null) throw wrong;
+      return await _startSession(user);
     }
-    await _session.save(user.id);
-    return user;
   }
 
   /// Өмнө нэвтэрсэн хэрэглэгчийг сэргээнэ. Байхгүй бол null.
@@ -56,5 +69,13 @@ class AuthRepository {
     return id == null ? null : _users.findById(id);
   }
 
-  Future<void> logout() => _session.clear();
+  Future<void> logout() async {
+    await _cloud.signOut();
+    await _session.clear();
+  }
+
+  Future<AppUser> _startSession(AppUser user) async {
+    await _session.save(user.id);
+    return user;
+  }
 }

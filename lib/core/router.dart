@@ -70,7 +70,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         create: (context) => CustomerShipmentsProvider(
           context.read<ShipmentRepository>(),
           auth.user!,
-        )..load(),
+        )..refresh(),
         child: child,
       ),
       routes: [
@@ -105,7 +105,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         create: (context) => AdminShipmentsProvider(
           context.read<ShipmentRepository>(),
           auth.user!,
-        )..load(),
+        )..refresh(),
         child: child,
       ),
       routes: [
