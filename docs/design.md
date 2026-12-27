@@ -29,6 +29,7 @@ erDiagram
         TEXT password_salt
         TEXT role "customer | admin"
         TEXT created_at
+        TEXT cloud_uid "Firebase uid"
     }
     shipments {
         INTEGER id PK
@@ -47,6 +48,21 @@ erDiagram
         TEXT changed_at
     }
 ```
+
+## Firestore
+
+| Баримт | Талбар |
+|---|---|
+| `users/{uid}` | name, phone, role |
+| `shipments/{трак код}` | description, ownerUid, ownerName, ownerPhone, status, weightKg, price, history {төлөв: огноо} |
+
+| Үйлдэл | Хэрэглэгч | Админ |
+|---|---|---|
+| Унших | Зөвхөн өөрийн | Бүгд |
+| Үүсгэх | «Бүртгүүлсэн» төлөвтэй, жин, үнэгүй | Үгүй |
+| Тайлбар засах, устгах | «Бүртгүүлсэн» төлөвт | Үгүй |
+| Жин, үнэ | Үгүй | «Агуулахад ирсэн» төлөвт, үнэ тарифтай таарах |
+| Төлөв | Үгүй | Зөвхөн дараагийн алхам |
 
 ## Төлөвийн шилжилт
 
