@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cargo/data/local/app_database.dart';
 import 'package:cargo/models/app_user.dart';
 import 'package:cargo/models/shipment.dart';
@@ -88,6 +90,31 @@ void main() {
         throwsA(isA<DatabaseException>()),
       );
     }
+  });
+
+  test('v1 сангаас v2 руу шилжихэд өгөгдөл үлдэнэ', () async {
+    final folder = await Directory.systemTemp.createTemp('cargo_test');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = '${folder.path}/old.db';
+    final old = await databaseFactoryFfiNoIsolate.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)',
+        ),
+      ),
+    );
+    await old.insert('users', {'name': 'Бат'});
+    await old.close();
+
+    final migrated = await AppDatabase.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: path,
+    );
+    final row = (await migrated.query('users')).single;
+    expect(row, {'id': 1, 'name': 'Бат', 'cloud_uid': null});
+    await migrated.close();
   });
 
   test('ачаа устахад түүх нь хамт устана', () async {

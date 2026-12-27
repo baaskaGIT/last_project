@@ -7,16 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../helpers/fake_cloud.dart';
+
 void main() {
   sqfliteFfiInit();
   late Database db;
+  late FakeAuthCloud cloud;
 
   // Апп дахин нээгдсэнийг дуурайхын тулд шинэ объект үүсгэнэ.
   AuthRepository openRepository() =>
-      AuthRepository(UserDao(db), SessionStorage());
+      AuthRepository(UserDao(db), SessionStorage(), cloud);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    cloud = FakeAuthCloud();
     db = await AppDatabase.open(
       factory: databaseFactoryFfiNoIsolate,
       path: inMemoryDatabasePath,
@@ -66,6 +70,23 @@ void main() {
     expect((await openRepository().restore())?.phone, '99112233');
     await openRepository().logout();
     expect(await openRepository().restore(), isNull);
+  });
+
+  test('интернэтгүй үед SQLite-ийн hash-аар нэвтэрнэ', () async {
+    await registerBat();
+    cloud.isOffline = true;
+    final user = await openRepository().login('99112233', 'secret1');
+    expect(user.name, 'Бат');
+    // Бэлэн админ шинэ утсан дээр ч офлайн нэвтэрнэ.
+    final admin = await openRepository().login(
+      AppDatabase.adminPhone,
+      AppDatabase.adminPassword,
+    );
+    expect(admin.isAdmin, isTrue);
+    await expectLater(
+      openRepository().login('99112233', 'wrong12'),
+      throwsA(isA<AuthException>()),
+    );
   });
 
   test('санд нууц үг ил текстээр байхгүй', () async {

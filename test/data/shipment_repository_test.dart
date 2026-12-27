@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cargo/core/shipment_rules.dart';
 import 'package:cargo/data/local/app_database.dart';
 import 'package:cargo/data/local/shipment_dao.dart';
@@ -6,13 +8,15 @@ import 'package:cargo/data/shipment_repository.dart';
 import 'package:cargo/models/app_user.dart';
 import 'package:cargo/models/shipment.dart';
 import 'package:cargo/models/shipment_status.dart';
-import 'package:cargo/models/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../helpers/fake_cloud.dart';
 
 void main() {
   sqfliteFfiInit();
   late Database db;
+  late FakeShipmentCloud cloud;
   late ShipmentRepository repository;
   late AppUser admin;
   late AppUser bat;
@@ -26,17 +30,22 @@ void main() {
       path: inMemoryDatabasePath,
     );
     final users = UserDao(db);
-    repository = ShipmentRepository(ShipmentDao(db));
-    admin = (await users.findByCredentials(
-      AppDatabase.adminPhone,
+    final authCloud = FakeAuthCloud();
+    cloud = FakeShipmentCloud();
+    repository = ShipmentRepository(ShipmentDao(db), cloud);
+    admin = await users.saveSignedIn(
+      await authCloud.signIn(AppDatabase.adminPhone, AppDatabase.adminPassword),
       AppDatabase.adminPassword,
-    ))!;
-    Future<AppUser> addCustomer(String name, String phone) => users.insert(
-      name: name,
-      phone: phone,
-      password: 'secret1',
-      role: UserRole.customer,
     );
+    Future<AppUser> addCustomer(String name, String phone) async =>
+        users.saveSignedIn(
+          await authCloud.register(
+            name: name,
+            phone: phone,
+            password: 'secret1',
+          ),
+          'secret1',
+        );
     bat = await addCustomer('Бат', '99112233');
     saraa = await addCustomer('Сараа', '88445566');
   });
@@ -176,5 +185,58 @@ void main() {
     expect((owner.ownerName, owner.ownerPhone), ('Бат', '99112233'));
     final counts = await repository.countByStatus(admin);
     expect(counts.values, [1, 1, 0, 0, 0]);
+  });
+
+  test('хоёр утас Firestore-оор дамжиж нэг өгөгдөл харна', () async {
+    // Админы утас: тусдаа SQLite, нэг үүл.
+    final folder = await Directory.systemTemp.createTemp('cargo_test');
+    final adminDb = await AppDatabase.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: '${folder.path}/admin.db',
+    );
+    addTearDown(() async {
+      await adminDb.close();
+      await folder.delete(recursive: true);
+    });
+    final adminPhone = ShipmentRepository(ShipmentDao(adminDb), cloud);
+
+    final id = await create(bat, 'YT123456');
+    expect(await adminPhone.searchAll(admin), isEmpty);
+    expect(await adminPhone.sync(admin), isTrue);
+    final seen = (await adminPhone.searchAll(admin, query: '9911')).single;
+    expect(seen.ownerName, 'Бат');
+
+    await adminPhone.changeStatus(
+      admin,
+      seen.id!,
+      ShipmentStatus.arrivedWarehouse,
+    );
+    await adminPhone.setWeight(admin, seen.id!, 2.5);
+    expect(await repository.sync(bat), isTrue);
+    final details = await repository.details(bat, id); // id хэвээр
+    expect(details.shipment.price, 7000);
+    expect(details.history, hasLength(2));
+  });
+
+  test('үүлэн дээр устсан ачаа синк хийхэд локалаас устана', () async {
+    await create(bat, 'YT123456');
+    await create(saraa, 'SF654321');
+    await cloud.delete('YT123456');
+    await repository.sync(bat);
+    expect(await repository.myShipments(bat), isEmpty);
+    expect(await repository.myShipments(saraa), hasLength(1));
+  });
+
+  test('интернэтгүй үед уншина, бичихэд алдаа өгч юу ч өөрчлөхгүй', () async {
+    final id = await create(bat, 'YT123456');
+    cloud.isOffline = true;
+    expect(await repository.sync(bat), isFalse);
+    expect(await repository.myShipments(bat), hasLength(1));
+    await expectLater(repository.delete(bat, id), throwsRule);
+    await expectLater(
+      repository.changeStatus(admin, id, ShipmentStatus.arrivedWarehouse),
+      throwsRule,
+    );
+    expect((await read(id)).status, ShipmentStatus.registered);
   });
 }

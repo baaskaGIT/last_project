@@ -40,6 +40,9 @@ class _FakeAuthRepository implements AuthRepository {
 /// Ачаагүй хэрэглэгч. Бусад method дуудагдвал тест унана.
 class _EmptyShipmentRepository extends Fake implements ShipmentRepository {
   @override
+  Future<bool> sync(AppUser user) async => true;
+
+  @override
   Future<List<Shipment>> myShipments(AppUser user) async => [];
 
   @override

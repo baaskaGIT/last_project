@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../helpers/fake_cloud.dart';
+
 /// Жинхэнэ SQLite дээр бүтэн урсгал: хэрэглэгч ачаа нэмнэ → админ жинлэж
 /// олгоно → хэрэглэгч үр дүнг харна.
 void main() {
@@ -29,7 +31,9 @@ void main() {
         path: inMemoryDatabasePath,
       ),
     ))!;
-    final auth = AuthProvider(AuthRepository(UserDao(db), SessionStorage()));
+    final auth = AuthProvider(
+      AuthRepository(UserDao(db), SessionStorage(), FakeAuthCloud()),
+    );
 
     Future<void> settle() async {
       for (var i = 0; i < 4; i++) {
@@ -56,7 +60,10 @@ void main() {
     }
 
     await tester.pumpWidget(
-      CargoApp(auth: auth, shipments: ShipmentRepository(ShipmentDao(db))),
+      CargoApp(
+        auth: auth,
+        shipments: ShipmentRepository(ShipmentDao(db), FakeShipmentCloud()),
+      ),
     );
     await tester.runAsync(auth.restore);
     await settle();
